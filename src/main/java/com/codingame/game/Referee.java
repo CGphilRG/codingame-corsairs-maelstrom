@@ -477,7 +477,12 @@ public class Referee extends AbstractReferee {
         List<Ship> myShips = player.getShips();
         for (int i = 0; i < myShips.size() && i < outputs.size(); i++) {
             Ship ship = myShips.get(i);
-            String line = outputs.get(i).trim();
+            String rawLine = outputs.get(i);
+            if (rawLine == null || rawLine.length() > 4096) {
+                disqualifyPlayer(player, "sent an overly long or null command line!");
+                return;
+            }
+            String line = rawLine.trim();
             if (line.isEmpty()) {
                 disqualifyPlayer(player, "sent an empty command line!");
                 return;
@@ -486,10 +491,10 @@ public class Referee extends AbstractReferee {
             int cursor = 0;
 
             try {
-                String cmd = tokens[cursor++].toUpperCase();
+                String cmd = tokens[cursor++].toUpperCase(java.util.Locale.ROOT);
                 if ("SAIL".equals(cmd)) {
                     if (cursor + 2 >= tokens.length) {
-                        disqualifyPlayer(player, "invalid SAIL syntax (expected SAIL x y power): " + line);
+                        disqualifyPlayer(player, "sent invalid SAIL syntax (expected SAIL x y power)");
                         return;
                     }
                     int tx = Integer.parseInt(tokens[cursor++]);
@@ -507,7 +512,7 @@ public class Referee extends AbstractReferee {
                     // Coast with current velocity
                 } else if ("FIRE".equals(cmd)) {
                     if (cursor + 1 >= tokens.length) {
-                        disqualifyPlayer(player, "invalid FIRE syntax (expected FIRE x y): " + line);
+                        disqualifyPlayer(player, "sent invalid FIRE syntax (expected FIRE x y)");
                         return;
                     }
                     int fx = Integer.parseInt(tokens[cursor++]);
@@ -519,16 +524,16 @@ public class Referee extends AbstractReferee {
                             + ": FIRE is not unlocked in this league.");
                     }
                 } else {
-                    disqualifyPlayer(player, "unrecognized command '" + cmd + "'");
+                    disqualifyPlayer(player, "sent an unrecognized command");
                     return;
                 }
 
                 // Optional secondary action: FIRE x y or MSG text
                 while (cursor < tokens.length) {
-                    String sub = tokens[cursor++].toUpperCase();
+                    String sub = tokens[cursor++].toUpperCase(java.util.Locale.ROOT);
                     if ("FIRE".equals(sub)) {
                         if (cursor + 1 >= tokens.length) {
-                            disqualifyPlayer(player, "invalid FIRE syntax: " + line);
+                            disqualifyPlayer(player, "sent invalid FIRE syntax (expected FIRE x y)");
                             return;
                         }
                         int fx = Integer.parseInt(tokens[cursor++]);
@@ -542,14 +547,16 @@ public class Referee extends AbstractReferee {
                             if (sb.length() > 0) sb.append(' ');
                             sb.append(tokens[cursor++]);
                         }
-                        ship.setMessage(sb.toString());
+                        String msg = sb.toString().replaceAll("[^\\x20-\\x7E]", "");
+                        if (msg.length() > 28) msg = msg.substring(0, 28);
+                        ship.setMessage(msg);
                     } else {
-                        disqualifyPlayer(player, "unrecognized token '" + sub + "'");
+                        disqualifyPlayer(player, "sent an unrecognized token");
                         return;
                     }
                 }
             } catch (NumberFormatException e) {
-                disqualifyPlayer(player, "expected integer parameter in '" + line + "'");
+                disqualifyPlayer(player, "sent a non-integer parameter");
                 return;
             }
         }
